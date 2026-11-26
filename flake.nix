@@ -48,13 +48,24 @@
           ln -s ${dynamic."fleet-sim"}/fleet_sim $out/bin/fleet-sim
         '';
 
-      checks.${system}.tests = pkgs.rustPlatform.buildRustPackage {
-        pname = "fleet-sim-tests";
-        version = "0.1.0";
-        inherit src;
-        cargoLock.lockFile = ./Cargo.lock;
-        doCheck = true;
-        cargoTestFlags = [ "--all-targets" ];
+      checks.${system} = {
+        tests = pkgs.rustPlatform.buildRustPackage {
+          pname = "fleet-sim-tests";
+          version = "0.1.0";
+          inherit src;
+          cargoLock.lockFile = ./Cargo.lock;
+          doCheck = true;
+          cargoTestFlags = [ "--all-targets" ];
+        };
+
+        transcripts = pkgs.runCommand "fleet-sim-transcript-check" {
+          nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.diffutils ];
+        } ''
+          bash ${./scripts/check-transcripts.sh} \
+            ${self.packages.${system}.default}/bin/fleet-sim \
+            ${./tests/transcripts}
+          touch $out
+        '';
       };
 
       devShells.${system}.default = pkgs.mkShell {
