@@ -48,6 +48,15 @@
           ln -s ${dynamic."fleet-sim"}/fleet_sim $out/bin/fleet-sim
         '';
 
+      checks.${system}.tests = pkgs.rustPlatform.buildRustPackage {
+        pname = "fleet-sim-tests";
+        version = "0.1.0";
+        inherit src;
+        cargoLock.lockFile = ./Cargo.lock;
+        doCheck = true;
+        cargoTestFlags = [ "--all-targets" ];
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           pkgs.cargo
