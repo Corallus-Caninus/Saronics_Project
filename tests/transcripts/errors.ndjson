@@ -1,0 +1,8 @@
+{"command":"tick","parameters":{}}
+{"command":"init","parameters":{"travel_times":[[0,4,7],[4,0,3],[7,3,0]],"dock_throughput":[2,4,1],"vessels":[{"id":"v1","location":0},{"id":"v2","location":2}]}}
+{"command":"init","parameters":{"travel_times":[[0,1],[1,0]],"dock_throughput":[1,1],"vessels":[]}}
+not json
+{"command":"does_not_exist","parameters":{}}
+{"command":"set_destination","parameters":{"vessel_id":"v1","destination":3}}
+{"command":"set_destination","parameters":{"vessel_id":"nope","destination":1}}
+{"command":"get_state","parameters":{}}

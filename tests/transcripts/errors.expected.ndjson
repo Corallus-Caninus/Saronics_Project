@@ -1,0 +1,8 @@
+{"status":"error","payload":{"message":"init must be the first command"}}
+{"status":"ok","payload":{"tick":0,"vessels":{"v1":{"state":"idle","location":0,"cargo":[]},"v2":{"state":"idle","location":2,"cargo":[]}},"cargo":[]}}
+{"status":"error","payload":{"message":"already initialized"}}
+{"status":"error","payload":{"message":"invalid JSON: expected ident at line 1 column 2"}}
+{"status":"error","payload":{"message":"unknown command: does_not_exist"}}
+{"status":"error","payload":{"message":"destination 3 is out of range (0..3)"}}
+{"status":"error","payload":{"message":"unknown vessel: nope"}}
+{"status":"ok","payload":{"tick":0,"vessels":{"v1":{"state":"idle","location":0,"cargo":[]},"v2":{"state":"idle","location":2,"cargo":[]}},"cargo":[]}}

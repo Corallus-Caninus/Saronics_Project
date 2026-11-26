@@ -58,3 +58,13 @@ Example input:
 
 The project is stored on a persistent ext4 filesystem on the USB drive after
 the live ISO. See `PERSISTENCE.md` for the mount command and limitations.
+
+## Golden transcripts
+
+The golden transcripts exercise the Nix-built binary end to end:
+
+```sh
+nix flake check
+# or against a locally built binary:
+./scripts/check-transcripts.sh ./result/bin/fleet-sim
+```
