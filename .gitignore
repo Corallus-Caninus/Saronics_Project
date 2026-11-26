@@ -2,3 +2,6 @@
 /result
 /result-*
 /.direnv
+
+/lost+found/
+/.nix-cache/

@@ -53,3 +53,8 @@ Example input:
 - `get_state` returns planned state; `get_state_at(T)` returns committed
   historical state for `0 <= T <= current tick`.
 - Cargo arrays preserve the order in which destinations were first added.
+
+## Persistence
+
+The project is stored on a persistent ext4 filesystem on the USB drive after
+the live ISO. See `PERSISTENCE.md` for the mount command and limitations.
