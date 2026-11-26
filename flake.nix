@@ -1,0 +1,64 @@
+{
+  description = "Fleet Simulation Engine";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/2786a2a72088ecf32aea5b3ec52099e6a7cff78f";
+    cargo-dyndrv = {
+      url = "github:obsidiansystems/cargo-dyndrv";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      cargo-dyndrv,
+    }:
+    let
+      system = "x86_64-linux";
+      lib = nixpkgs.lib;
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ cargo-dyndrv.overlays.default ];
+      };
+      src = lib.fileset.toSource {
+        root = ./.;
+        fileset = lib.fileset.unions [
+          ./Cargo.toml
+          ./Cargo.lock
+          ./src
+          ./tests
+        ];
+      };
+    in
+    {
+      packages.${system}.default =
+        let
+          dynamic = pkgs.buildDynamicCrate {
+            pname = "fleet-sim";
+            version = "0.1.0";
+            inherit src;
+            cargoLock.lockFile = ./Cargo.lock;
+            outputs = [ "fleet-sim" "fleet_sim" ];
+          };
+        in
+        pkgs.runCommand "fleet-sim-0.1.0" { meta.mainProgram = "fleet-sim"; } ''
+          mkdir -p $out/bin
+          ln -s ${dynamic."fleet-sim"}/fleet_sim $out/bin/fleet-sim
+        '';
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          pkgs.cargo
+          pkgs.cargo-dyndrv
+          pkgs.clippy
+          pkgs.rustc
+          pkgs.rustfmt
+        ];
+        inherit (pkgs.cargo-dyndrv) BUILD_WRAP ENV_WRAP TARGET_ENV;
+      };
+
+      formatter.${system} = pkgs.nixfmt;
+    };
+}
