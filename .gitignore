@@ -5,3 +5,5 @@
 
 /lost+found/
 /.nix-cache/
+
+/.boot-backup/
