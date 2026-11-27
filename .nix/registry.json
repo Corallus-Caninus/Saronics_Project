@@ -1,0 +1,1 @@
+{"flakes":[{"exact":true,"from":{"id":"nixpkgs","type":"indirect"},"to":{"path":"/nix/store/vwjr3hi8acsinchqci23rpzdxdzllb2f-nixos-26.11.20261121.2786a2a/nixos","type":"path"}}],"version":2}

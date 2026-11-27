@@ -56,9 +56,9 @@ Example input:
 
 ## Persistence
 
-The project is stored on a persistent ext4 filesystem on the USB drive after
-the live ISO. It is auto-mounted at boot using `systemd.mount-extra`; see
-`PERSISTENCE.md` for the configuration and manual fallback.
+The project and a local Nix binary cache are stored on a persistent ext4
+filesystem in USB partition 3. They are auto-mounted at boot using
+`systemd.mount-extra`; see `PERSISTENCE.md` for the cache and fallback details.
 
 ## Golden transcripts
 
