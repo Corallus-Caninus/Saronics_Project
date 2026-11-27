@@ -57,7 +57,8 @@ Example input:
 ## Persistence
 
 The project is stored on a persistent ext4 filesystem on the USB drive after
-the live ISO. See `PERSISTENCE.md` for the mount command and limitations.
+the live ISO. It is auto-mounted at boot using `systemd.mount-extra`; see
+`PERSISTENCE.md` for the configuration and manual fallback.
 
 ## Golden transcripts
 
