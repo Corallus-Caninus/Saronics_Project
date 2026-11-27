@@ -1,6 +1,21 @@
 #!/bin/sh
 set -eu
 cache=/home/bada/Code/Career/Saronics_Project/.nix-cache
+store=/nix/.rw-store/store
+export PATH=/run/current-system/sw/bin:$PATH
+
+[ -d "$store" ] || exit 0
 mkdir -p "$cache"
-# OUT_PATHS is provided by the Nix daemon and is intentionally word-split.
-exec /run/current-system/sw/bin/nix copy --to "file://$cache" $OUT_PATHS
+
+tmp=$(mktemp)
+find "$store" -mindepth 1 -maxdepth 1 -printf '%f\n' \
+  | grep -E '^[0-9a-z]{32}-' \
+  | grep -v '\.drv$' \
+  | sed 's|^|/nix/store/|' > "$tmp"
+
+if [ -s "$tmp" ]; then
+  if ! xargs -r nix copy --to "file://$cache" < "$tmp"; then
+    echo "warning: failed to copy some writeable Nix store paths to the USB cache" >&2
+  fi
+fi
+rm -f "$tmp"
