@@ -3,32 +3,35 @@
 Discrete-time vessel/cargo simulation driven by newline-delimited JSON on
 stdin, with one JSON response per command on stdout.
 
-## Build
+## Usage
+
+Run these from the project root. The project is normally already mounted here
+on the live system.
+
+### Build and verify
+
+```sh
+./build.sh
+```
+
+This runs:
 
 ```sh
 nix build
-./result/bin/fleet-sim
-nix run .#default
+nix flake check
+nix develop -c cargo test
 ```
 
 The Nix build uses `cargo-dyndrv` and requires Nix >= 2.36 with
 `ca-derivations`, `dynamic-derivations`, and `builder-rpc-v0`.
 
-## Test
+### Run the demo
 
 ```sh
-nix develop -c cargo test
-nix develop -c cargo clippy -- -D warnings
-nix develop -c cargo fmt --check
+./demo.sh
 ```
 
-## Run
-
-```sh
-./result/bin/fleet-sim < commands.ndjson
-```
-
-Example input:
+The demo writes this command file and pipes it through the built binary:
 
 ```json
 {"command":"init","parameters":{"travel_times":[[0,4,7],[4,0,3],[7,3,0]],"dock_throughput":[2,4,1],"vessels":[{"id":"v1","location":0},{"id":"v2","location":2}]}}
@@ -36,6 +39,42 @@ Example input:
 {"command":"tick","parameters":{}}
 {"command":"get_state","parameters":{}}
 ```
+
+Equivalently:
+
+```sh
+cat > /tmp/demo.ndjson <<'EOF'
+{"command":"init","parameters":{"travel_times":[[0,4,7],[4,0,3],[7,3,0]],"dock_throughput":[2,4,1],"vessels":[{"id":"v1","location":0},{"id":"v2","location":2}]}}
+{"command":"set_destination","parameters":{"vessel_id":"v1","destination":1}}
+{"command":"tick","parameters":{}}
+{"command":"get_state","parameters":{}}
+EOF
+
+./result/bin/fleet-sim < /tmp/demo.ndjson
+```
+
+Each input line produces exactly one JSON output line.
+
+### Interactive use
+
+```sh
+./result/bin/fleet-sim
+```
+
+Paste one JSON command per line, press Enter after each, and press `Ctrl-D`
+when finished.
+
+### Other useful commands
+
+```sh
+nix run .#default < /tmp/demo.ndjson
+./scripts/check-transcripts.sh ./result/bin/fleet-sim
+git status
+git log --oneline --graph --decorate
+```
+
+`result/bin/fleet-sim` is a build output. If it is stale or missing after a
+reboot, run `nix build` (or `./build.sh`) to recreate it.
 
 ## Behaviour notes
 
@@ -54,12 +93,6 @@ Example input:
   historical state for `0 <= T <= current tick`.
 - Cargo arrays preserve the order in which destinations were first added.
 
-## Persistence
-
-The project and a local Nix binary cache are stored on a persistent ext4
-filesystem on the USB drive. They are auto-mounted at boot using
-`systemd.mount-extra`; see `PERSISTENCE.md` for the cache and fallback details.
-
 ## Golden transcripts
 
 The golden transcripts exercise the Nix-built binary end to end:
@@ -69,3 +102,9 @@ nix flake check
 # or against a locally built binary:
 ./scripts/check-transcripts.sh ./result/bin/fleet-sim
 ```
+
+## Persistence
+
+The project and a local Nix binary cache are stored on a persistent ext4
+filesystem on the USB drive. They are auto-mounted at boot using
+`systemd.mount-extra`; see `PERSISTENCE.md` for the cache and fallback details.
