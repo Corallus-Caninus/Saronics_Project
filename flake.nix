@@ -73,6 +73,7 @@
           pkgs.cargo
           pkgs.cargo-dyndrv
           pkgs.clippy
+          pkgs.gh
           pkgs.rustc
           pkgs.rustfmt
         ];

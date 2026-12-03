@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cache=/home/bada/Code/Career/Saronics_Project/.nix-cache
+cache=/home/JWard/Code/Career/Saronics_Project/.nix-cache
 store=/nix/.rw-store/store
 export PATH=/run/current-system/sw/bin:$PATH
 
