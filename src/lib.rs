@@ -5,6 +5,7 @@ pub mod history;
 pub mod model;
 pub mod protocol;
 pub mod runner;
+pub mod simulation;
 
 pub use engine::Engine;
 pub use protocol::Response;

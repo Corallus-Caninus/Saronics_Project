@@ -88,6 +88,42 @@ pub struct GetStateAtParams {
     pub tick: i64,
 }
 
+pub enum Command {
+    Init(InitParams),
+    Tick(TickParams),
+    GetState,
+    SetDestination(SetDestinationParams),
+    Dock(VesselParams),
+    Undock(VesselParams),
+    Load(LoadParams),
+    Unload(LoadParams),
+    Swap(SwapParams),
+    GetStateAt(GetStateAtParams),
+}
+
+impl Command {
+    pub fn parse(request: Request) -> Result<Self, DomainError> {
+        let Request {
+            command,
+            parameters,
+        } = request;
+
+        match command.as_str() {
+            "init" => Ok(Self::Init(parse_params(parameters)?)),
+            "tick" => Ok(Self::Tick(parse_params_or_default(parameters)?)),
+            "get_state" => Ok(Self::GetState),
+            "set_destination" => Ok(Self::SetDestination(parse_params(parameters)?)),
+            "dock" => Ok(Self::Dock(parse_params(parameters)?)),
+            "undock" => Ok(Self::Undock(parse_params(parameters)?)),
+            "load" => Ok(Self::Load(parse_params(parameters)?)),
+            "unload" => Ok(Self::Unload(parse_params(parameters)?)),
+            "swap" => Ok(Self::Swap(parse_params(parameters)?)),
+            "get_state_at" => Ok(Self::GetStateAt(parse_params(parameters)?)),
+            other => Err(DomainError::UnknownCommand(other.to_string())),
+        }
+    }
+}
+
 pub fn parse_params<T: DeserializeOwned>(value: Value) -> Result<T, DomainError> {
     serde_json::from_value(value).map_err(|error| DomainError::InvalidParams(error.to_string()))
 }

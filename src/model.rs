@@ -4,6 +4,8 @@ use std::num::NonZeroU64;
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::DomainError;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Location(pub usize);
@@ -94,17 +96,120 @@ pub struct CargoItem {
     pub quantity: Quantity,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct CargoInventory(Vec<CargoItem>);
+
+impl CargoInventory {
+    pub fn quantity(&self, destination: Location) -> u64 {
+        self.0
+            .iter()
+            .find(|item| item.destination == destination)
+            .map(|item| item.quantity.get())
+            .unwrap_or(0)
+    }
+
+    pub fn add(&mut self, destination: Location, quantity: Quantity) -> Result<(), DomainError> {
+        if let Some(item) = self
+            .0
+            .iter_mut()
+            .find(|item| item.destination == destination)
+        {
+            let next = item
+                .quantity
+                .get()
+                .checked_add(quantity.get())
+                .ok_or(DomainError::QuantityOverflow { destination })?;
+            item.quantity =
+                Quantity::new(next).ok_or(DomainError::QuantityOverflow { destination })?;
+        } else {
+            self.0.push(CargoItem {
+                destination,
+                quantity,
+            });
+        }
+        Ok(())
+    }
+
+    pub fn take_one(&mut self, destination: Location) -> Result<(), DomainError> {
+        let index = self
+            .0
+            .iter()
+            .position(|item| item.destination == destination)
+            .ok_or(DomainError::CargoMissing { destination })?;
+
+        if self.0[index].quantity.get() > 1 {
+            let next = self.0[index]
+                .quantity
+                .get()
+                .checked_sub(1)
+                .ok_or(DomainError::CargoMissing { destination })?;
+            self.0[index].quantity =
+                Quantity::new(next).ok_or(DomainError::CargoMissing { destination })?;
+        } else {
+            self.0.remove(index);
+        }
+        Ok(())
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &CargoItem> {
+        self.0.iter()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Vessel {
     pub phase: Phase,
-    pub cargo: Vec<CargoItem>,
+    pub cargo: CargoInventory,
+}
+
+impl Vessel {
+    pub fn idle_location(&self) -> Option<Location> {
+        match &self.phase {
+            Phase::Idle { location } => Some(*location),
+            _ => None,
+        }
+    }
+
+    pub fn docked_location(&self) -> Option<Location> {
+        match &self.phase {
+            Phase::Docked { location } => Some(*location),
+            _ => None,
+        }
+    }
+
+    pub fn is_docked(&self) -> bool {
+        matches!(&self.phase, Phase::Docked { .. })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct World {
     pub tick: Tick,
     pub vessels: BTreeMap<VesselId, Vessel>,
-    pub docks: BTreeMap<Location, Vec<CargoItem>>,
+    pub docks: BTreeMap<Location, CargoInventory>,
+}
+
+impl World {
+    pub fn vessel(&self, vessel_id: &VesselId) -> Option<&Vessel> {
+        self.vessels.get(vessel_id)
+    }
+
+    pub fn vessel_mut(&mut self, vessel_id: &VesselId) -> Option<&mut Vessel> {
+        self.vessels.get_mut(vessel_id)
+    }
+
+    pub fn dock(&self, location: Location) -> Option<&CargoInventory> {
+        self.docks.get(&location)
+    }
+
+    pub fn dock_mut(&mut self, location: Location) -> &mut CargoInventory {
+        self.docks.entry(location).or_default()
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -119,24 +224,18 @@ pub struct WorldView {
 pub enum VesselView {
     Idle {
         location: Location,
-        cargo: Vec<CargoView>,
+        cargo: Vec<CargoItem>,
     },
     Transit {
         from: Location,
         to: Location,
         arrives_at_tick: Tick,
-        cargo: Vec<CargoView>,
+        cargo: Vec<CargoItem>,
     },
     Docked {
         location: Location,
-        cargo: Vec<CargoView>,
+        cargo: Vec<CargoItem>,
     },
-}
-
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub struct CargoView {
-    pub destination: Location,
-    pub quantity: Quantity,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -146,18 +245,9 @@ pub struct DockCargoView {
     pub quantity: Quantity,
 }
 
-impl CargoItem {
-    fn view(&self) -> CargoView {
-        CargoView {
-            destination: self.destination,
-            quantity: self.quantity,
-        }
-    }
-}
-
 impl Vessel {
     fn view(&self) -> VesselView {
-        let cargo = self.cargo.iter().map(CargoItem::view).collect();
+        let cargo = self.cargo.iter().cloned().collect();
         match &self.phase {
             Phase::Idle { location } => VesselView::Idle {
                 location: *location,
@@ -192,8 +282,8 @@ impl World {
         let cargo = self
             .docks
             .iter()
-            .flat_map(|(location, items)| {
-                items.iter().map(move |item| DockCargoView {
+            .flat_map(|(location, inventory)| {
+                inventory.iter().map(move |item| DockCargoView {
                     location: *location,
                     destination: item.destination,
                     quantity: item.quantity,
