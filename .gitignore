@@ -2,8 +2,7 @@
 /result
 /result-*
 /.direnv
-
 /lost+found/
 /.nix-cache/
-
 /.boot-backup/
+srm
