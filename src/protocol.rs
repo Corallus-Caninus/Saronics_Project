@@ -1,6 +1,7 @@
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::error::DomainError;
 use crate::model::WorldView;
 
 #[derive(Deserialize)]
@@ -18,9 +19,9 @@ pub enum Response {
 }
 
 impl Response {
-    pub fn error(message: impl Into<String>) -> Self {
+    pub fn error(message: impl ToString) -> Self {
         Response::Error(ErrorPayload {
-            message: message.into(),
+            message: message.to_string(),
         })
     }
 }
@@ -87,11 +88,13 @@ pub struct GetStateAtParams {
     pub tick: i64,
 }
 
-pub fn parse_params<T: DeserializeOwned>(value: Value) -> Result<T, String> {
-    serde_json::from_value(value).map_err(|error| format!("invalid parameters: {error}"))
+pub fn parse_params<T: DeserializeOwned>(value: Value) -> Result<T, DomainError> {
+    serde_json::from_value(value).map_err(|error| DomainError::InvalidParams(error.to_string()))
 }
 
-pub fn parse_params_or_default<T: DeserializeOwned + Default>(value: Value) -> Result<T, String> {
+pub fn parse_params_or_default<T: DeserializeOwned + Default>(
+    value: Value,
+) -> Result<T, DomainError> {
     if value.is_null() {
         Ok(T::default())
     } else {

@@ -1,38 +1,45 @@
-use std::io::{self, BufRead, BufWriter, Write};
+use std::env;
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
+use fleet_sim::config::Config;
 use fleet_sim::Engine;
 
-fn main() {
-    let stdin = io::stdin();
-    let stdout = io::stdout();
-    let mut engine = Engine::new();
-    let mut output = BufWriter::new(stdout.lock());
-
-    for line in stdin.lock().lines() {
-        let line = match line {
-            Ok(line) => line,
-            Err(error) => {
-                let response = fleet_sim::Response::error(format!("failed to read input: {error}"));
-                if write_response(&mut output, &response).is_err() {
-                    break;
-                }
-                continue;
-            }
-        };
-
-        if line.trim().is_empty() {
-            continue;
-        }
-
-        let response = engine.handle_line(&line);
-        if write_response(&mut output, &response).is_err() {
-            break;
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("fleet-sim: {error}");
+            ExitCode::FAILURE
         }
     }
 }
 
-fn write_response(output: &mut impl Write, response: &fleet_sim::Response) -> io::Result<()> {
-    let json = serde_json::to_string(response)?;
-    writeln!(output, "{json}")?;
-    output.flush()
+fn run() -> Result<(), Box<dyn Error>> {
+    let explicit = env::var_os("FLEET_SIM_CONFIG").map(PathBuf::from);
+    let default = PathBuf::from("fleet-sim.toml");
+    let config_path = explicit.or_else(|| {
+        if default.is_file() {
+            Some(default)
+        } else {
+            None
+        }
+    });
+
+    let (config, base) = match config_path {
+        Some(path) => {
+            let config = Config::load(&path)?;
+            let base = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+            (config, base)
+        }
+        None => (Config::default(), PathBuf::from(".")),
+    };
+
+    let history = config.history.build(&base)?;
+    let engine = Engine::with_history(history);
+
+    fleet_sim::run(std::io::stdin().lock(), std::io::stdout().lock(), engine)?;
+
+    Ok(())
 }

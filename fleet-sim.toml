@@ -1,0 +1,4 @@
+[history]
+backend = "memory"
+# path = "history"        # disk backend: directory of per-tick JSON snapshots
+# path = "history.sqlite" # sqlite backend: database file
