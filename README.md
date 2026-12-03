@@ -76,6 +76,25 @@ git log --oneline --graph --decorate
 `result/bin/fleet-sim` is a build output. If it is stale or missing after a
 reboot, run `nix build` (or `./build.sh`) to recreate it.
 
+## History storage
+
+History is backed by a `HistoryStore` implementation selected in
+`fleet-sim.toml`:
+
+```toml
+[history]
+backend = "memory" # memory | disk | sqlite
+path = "history"   # disk directory or sqlite file
+```
+
+- `memory` is the default and stores snapshots in RAM.
+- `disk` stores one JSON snapshot per tick under `path`.
+- `sqlite` stores snapshots in a `history(tick, state)` table in `path`.
+
+Set `FLEET_SIM_CONFIG=/path/to/config.toml` to use a different config file.
+Relative paths are resolved relative to the config file. Disk and sqlite
+artifacts are git-ignored by default.
+
 ## Behaviour notes
 
 - Commands are validated against committed state and applied to planned state.

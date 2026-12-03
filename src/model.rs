@@ -1,12 +1,79 @@
 use std::collections::BTreeMap;
+use std::fmt;
+use std::num::NonZeroU64;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-pub type Location = usize;
-pub type Tick = u64;
-pub type Quantity = u64;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Location(pub usize);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+impl Location {
+    pub fn index(self) -> usize {
+        self.0
+    }
+}
+
+impl fmt::Display for Location {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Tick(pub u64);
+
+impl Tick {
+    pub fn checked_next(self) -> Option<Tick> {
+        self.0.checked_add(1).map(Tick)
+    }
+}
+
+impl fmt::Display for Tick {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Quantity(pub NonZeroU64);
+
+impl Quantity {
+    pub fn new(value: u64) -> Option<Self> {
+        NonZeroU64::new(value).map(Quantity)
+    }
+
+    pub fn get(self) -> u64 {
+        self.0.get()
+    }
+}
+
+impl fmt::Display for Quantity {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct VesselId(pub String);
+
+impl fmt::Display for VesselId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(formatter)
+    }
+}
+
+impl From<String> for VesselId {
+    fn from(value: String) -> Self {
+        VesselId(value)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "lowercase")]
 pub enum Phase {
     Idle {
         location: Location,
@@ -21,22 +88,22 @@ pub enum Phase {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CargoItem {
     pub destination: Location,
     pub quantity: Quantity,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Vessel {
     pub phase: Phase,
     pub cargo: Vec<CargoItem>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct World {
     pub tick: Tick,
-    pub vessels: BTreeMap<String, Vessel>,
+    pub vessels: BTreeMap<VesselId, Vessel>,
     pub docks: BTreeMap<Location, Vec<CargoItem>>,
 }
 
@@ -119,21 +186,20 @@ impl World {
         let vessels = self
             .vessels
             .iter()
-            .map(|(id, vessel)| (id.clone(), vessel.view()))
+            .map(|(id, vessel)| (id.0.clone(), vessel.view()))
             .collect();
 
-        let mut cargo = Vec::new();
-        for (location, items) in &self.docks {
-            for item in items {
-                if item.quantity > 0 {
-                    cargo.push(DockCargoView {
-                        location: *location,
-                        destination: item.destination,
-                        quantity: item.quantity,
-                    });
-                }
-            }
-        }
+        let cargo = self
+            .docks
+            .iter()
+            .flat_map(|(location, items)| {
+                items.iter().map(move |item| DockCargoView {
+                    location: *location,
+                    destination: item.destination,
+                    quantity: item.quantity,
+                })
+            })
+            .collect();
 
         WorldView {
             tick: self.tick,

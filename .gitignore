@@ -6,3 +6,6 @@
 /.nix-cache/
 /.boot-backup/
 srm
+/history/
+/*.sqlite
+/*.sqlite-*
