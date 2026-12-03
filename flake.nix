@@ -56,6 +56,7 @@
           cargoLock.lockFile = ./Cargo.lock;
           doCheck = true;
           cargoTestFlags = [ "--all-targets" ];
+          buildInputs = [ pkgs.sqlite ];
         };
 
         transcripts = pkgs.runCommand "fleet-sim-transcript-check" {
@@ -78,6 +79,7 @@
           pkgs.pkg-config
           pkgs.rustc
           pkgs.rustfmt
+          pkgs.sqlite
         ];
         inherit (pkgs.cargo-dyndrv) BUILD_WRAP ENV_WRAP TARGET_ENV;
       };
