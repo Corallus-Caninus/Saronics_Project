@@ -126,7 +126,13 @@ impl ThroughputLedger {
 }
 
 #[derive(Debug)]
-enum CargoEndpoint {
+enum CargoSource {
+    Dock(Location),
+    Vessel(VesselId),
+}
+
+#[derive(Debug)]
+enum CargoDestination {
     Dock(Location),
     Vessel(VesselId),
     Delivered,
@@ -134,8 +140,8 @@ enum CargoEndpoint {
 
 #[derive(Debug)]
 struct CargoMove {
-    from: CargoEndpoint,
-    to: CargoEndpoint,
+    from: CargoSource,
+    to: CargoDestination,
     destination: Location,
     quantity: Quantity,
 }
@@ -143,7 +149,7 @@ struct CargoMove {
 impl CargoMove {
     fn validate(&self, world: &World) -> Result<(), DomainError> {
         match &self.from {
-            CargoEndpoint::Dock(location) => {
+            CargoSource::Dock(location) => {
                 let quantity = world
                     .dock(*location)
                     .map(|cargo| cargo.quantity(self.destination))
@@ -155,7 +161,7 @@ impl CargoMove {
                     });
                 }
             }
-            CargoEndpoint::Vessel(vessel_id) => {
+            CargoSource::Vessel(vessel_id) => {
                 let quantity = world
                     .vessel(vessel_id)
                     .map(|vessel| vessel.cargo.quantity(self.destination))
@@ -167,38 +173,36 @@ impl CargoMove {
                     });
                 }
             }
-            CargoEndpoint::Delivered => {}
         }
         Ok(())
     }
 
     fn apply(self, world: &mut World) -> Result<(), DomainError> {
         match self.from {
-            CargoEndpoint::Dock(location) => {
+            CargoSource::Dock(location) => {
                 world.dock_mut(location).take_one(self.destination)?;
             }
-            CargoEndpoint::Vessel(vessel_id) => {
+            CargoSource::Vessel(vessel_id) => {
                 let vessel = world
                     .vessel_mut(&vessel_id)
                     .ok_or_else(|| DomainError::UnknownVessel(vessel_id.clone()))?;
                 vessel.cargo.take_one(self.destination)?;
             }
-            CargoEndpoint::Delivered => {}
         }
 
         match self.to {
-            CargoEndpoint::Dock(location) => {
+            CargoDestination::Dock(location) => {
                 world
                     .dock_mut(location)
                     .add(self.destination, self.quantity)?;
             }
-            CargoEndpoint::Vessel(vessel_id) => {
+            CargoDestination::Vessel(vessel_id) => {
                 let vessel = world
                     .vessel_mut(&vessel_id)
                     .ok_or_else(|| DomainError::UnknownVessel(vessel_id.clone()))?;
                 vessel.cargo.add(self.destination, self.quantity)?;
             }
-            CargoEndpoint::Delivered => {}
+            CargoDestination::Delivered => {}
         }
         Ok(())
     }
@@ -213,38 +217,37 @@ enum DockTransfer {
 
 impl DockTransfer {
     fn moves(&self, location: Location, vessel_id: &VesselId) -> Vec<CargoMove> {
-        let vessel = CargoEndpoint::Vessel(vessel_id.clone());
         let quantity = unit_quantity();
         match self {
             Self::Load { destination } => vec![CargoMove {
-                from: CargoEndpoint::Dock(location),
-                to: vessel,
+                from: CargoSource::Dock(location),
+                to: CargoDestination::Vessel(vessel_id.clone()),
                 destination: *destination,
                 quantity,
             }],
             Self::Unload { destination } => vec![CargoMove {
-                from: vessel,
+                from: CargoSource::Vessel(vessel_id.clone()),
                 to: if *destination == location {
-                    CargoEndpoint::Delivered
+                    CargoDestination::Delivered
                 } else {
-                    CargoEndpoint::Dock(location)
+                    CargoDestination::Dock(location)
                 },
                 destination: *destination,
                 quantity,
             }],
             Self::Swap { load, unload } => vec![
                 CargoMove {
-                    from: CargoEndpoint::Dock(location),
-                    to: CargoEndpoint::Vessel(vessel_id.clone()),
+                    from: CargoSource::Dock(location),
+                    to: CargoDestination::Vessel(vessel_id.clone()),
                     destination: *load,
                     quantity,
                 },
                 CargoMove {
-                    from: CargoEndpoint::Vessel(vessel_id.clone()),
+                    from: CargoSource::Vessel(vessel_id.clone()),
                     to: if *unload == location {
-                        CargoEndpoint::Delivered
+                        CargoDestination::Delivered
                     } else {
-                        CargoEndpoint::Dock(location)
+                        CargoDestination::Dock(location)
                     },
                     destination: *unload,
                     quantity,

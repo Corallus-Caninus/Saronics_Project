@@ -54,16 +54,8 @@ impl Engine {
     }
 
     fn try_handle(&mut self, command: Command) -> Result<WorldView, DomainError> {
-        if !matches!(&command, Command::Init(_)) && self.simulation.is_none() {
-            return Err(DomainError::NotInitialized);
-        }
-
         match command {
             Command::Init(params) => {
-                if self.simulation.is_some() {
-                    return Err(DomainError::AlreadyInitialized);
-                }
-
                 let simulation = Simulation::from_init(params)?;
                 let view = simulation.planned_view();
                 self.history.reset()?;

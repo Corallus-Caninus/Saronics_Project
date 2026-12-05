@@ -451,3 +451,31 @@ fn malformed_and_unknown_commands_are_recoverable() {
     );
     assert_eq!(payload(&responses[3])["tick"], 1);
 }
+
+#[test]
+fn initialization_gating_precedes_parameter_parsing() {
+    let responses = run(&[
+        r#"{"command":"tick","parameters":{"unexpected":true}}"#,
+        r#"{"command":"does_not_exist","parameters":{}}"#,
+        "not json",
+        INIT,
+        r#"{"command":"init","parameters":{}}"#,
+        r#"{"command":"does_not_exist","parameters":{}}"#,
+    ]);
+
+    assert_eq!(
+        error_message(&responses[0]),
+        "init must be the first command"
+    );
+    assert_eq!(
+        error_message(&responses[1]),
+        "init must be the first command"
+    );
+    assert!(error_message(&responses[2]).starts_with("invalid JSON:"));
+    assert_eq!(payload(&responses[3])["tick"], 0);
+    assert_eq!(error_message(&responses[4]), "already initialized");
+    assert_eq!(
+        error_message(&responses[5]),
+        "unknown command: does_not_exist"
+    );
+}
