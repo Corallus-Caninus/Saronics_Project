@@ -112,9 +112,17 @@ artifacts are git-ignored by default.
   historical state for `0 <= T <= current tick`.
 - Cargo arrays preserve the order in which destinations were first added.
 
-## Golden transcripts
+## Black-box input/output tests
 
-The golden transcripts exercise the Nix-built binary end to end:
+The black-box tests exercise the Nix-built binary through stdin/stdout. The
+stress fixture covers six vessels across four locations, throughput contention,
+cargo and dock operations, history queries, and error recovery:
+
+```sh
+./result/bin/fleet-sim < tests/transcripts/stress.ndjson
+```
+
+Run the full suite:
 
 ```sh
 nix flake check
