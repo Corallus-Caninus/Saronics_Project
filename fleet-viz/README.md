@@ -5,6 +5,10 @@ A Ratatui terminal renderer for the Fleet Simulation Engine.
 `fleet-viz` reads the same newline-delimited JSON transcript as `fleet-sim` and
 renders the world after `init` and every successful `tick`.
 
+Locations are displayed in an indexed grid. Each cell shows the dock cargo and
+vessels currently at that location. The Movement panel shows vessels in transit
+with their source, destination, arrival tick, and cargo.
+
 ## Usage
 
 From the workspace root:

@@ -13,7 +13,7 @@ use crossterm::terminal::{
 use fleet_sim::model::{CargoItem, VesselView, WorldView};
 use fleet_sim::{Engine, Response};
 use ratatui::backend::CrosstermBackend;
-use ratatui::layout::{Constraint, Direction, Layout};
+use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
@@ -66,13 +66,13 @@ fn main() {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let options = parse_args()?;
     let input = read_input(options.input.as_deref())?;
-    let frames = build_frames(&input);
+    let (frames, location_count) = build_frames(&input);
 
     if frames.is_empty() {
         return Err("no successful init or tick frames found in input".into());
     }
 
-    run_terminal(&frames, options.mode, options.delay)?;
+    run_terminal(&frames, location_count, options.mode, options.delay)?;
     Ok(())
 }
 
@@ -131,21 +131,33 @@ fn read_input(path: Option<&std::path::Path>) -> io::Result<String> {
     }
 }
 
-fn build_frames(text: &str) -> Vec<FrameData> {
+fn build_frames(text: &str) -> (Vec<FrameData>, usize) {
     let mut engine = Engine::new();
     let mut frames = Vec::new();
+    let mut location_count = 0;
 
     for line in text.lines() {
         if line.trim().is_empty() {
             continue;
         }
 
-        let command = serde_json::from_str::<Value>(line).ok().and_then(|value| {
+        let value = serde_json::from_str::<Value>(line).ok();
+        let command = value.as_ref().and_then(|value| {
             value
                 .get("command")
                 .and_then(Value::as_str)
                 .map(str::to_owned)
         });
+
+        if command.as_deref() == Some("init") {
+            location_count = value
+                .as_ref()
+                .and_then(|value| value.pointer("/parameters/travel_times"))
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0);
+        }
+
         let response = engine.handle_line(line);
 
         if !matches!(command.as_deref(), Some("init" | "tick")) {
@@ -160,10 +172,15 @@ fn build_frames(text: &str) -> Vec<FrameData> {
         }
     }
 
-    frames
+    (frames, location_count)
 }
 
-fn run_terminal(frames: &[FrameData], mode: Mode, delay: Duration) -> io::Result<()> {
+fn run_terminal(
+    frames: &[FrameData],
+    location_count: usize,
+    mode: Mode,
+    delay: Duration,
+) -> io::Result<()> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
     execute!(stdout, EnterAlternateScreen)?;
@@ -171,7 +188,7 @@ fn run_terminal(frames: &[FrameData], mode: Mode, delay: Duration) -> io::Result
     let mut terminal = Terminal::new(backend)?;
     terminal.clear()?;
 
-    let result = event_loop(&mut terminal, frames, mode, delay);
+    let result = event_loop(&mut terminal, frames, location_count, mode, delay);
 
     disable_raw_mode().ok();
     execute!(terminal.backend_mut(), LeaveAlternateScreen).ok();
@@ -183,13 +200,23 @@ fn run_terminal(frames: &[FrameData], mode: Mode, delay: Duration) -> io::Result
 fn event_loop<B: ratatui::backend::Backend>(
     terminal: &mut Terminal<B>,
     frames: &[FrameData],
+    location_count: usize,
     mode: Mode,
     delay: Duration,
 ) -> io::Result<()> {
     let mut index = 0;
 
     loop {
-        terminal.draw(|frame| draw_ui(frame, &frames[index], index, frames.len(), mode))?;
+        terminal.draw(|frame| {
+            draw_ui(
+                frame,
+                &frames[index],
+                location_count,
+                index,
+                frames.len(),
+                mode,
+            )
+        })?;
 
         match mode {
             Mode::Step => {
@@ -265,21 +292,32 @@ fn is_quit(key: KeyEvent) -> bool {
         || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
 }
 
-fn draw_ui(frame: &mut Frame, data: &FrameData, index: usize, total: usize, mode: Mode) {
+fn draw_ui(
+    frame: &mut Frame,
+    data: &FrameData,
+    location_count: usize,
+    index: usize,
+    total: usize,
+    mode: Mode,
+) {
+    let display = display_world(&data.view);
+    let count = location_count.max(display.max_location + 1);
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),
-            Constraint::Min(5),
+            Constraint::Min(8),
+            Constraint::Length(6),
             Constraint::Length(3),
         ])
         .split(frame.area());
 
     let header = format!(
-        " Fleet Simulation | tick {} | frame {}/{} | mode: {} ",
+        " Fleet Simulation | tick {} | frame {}/{} | locations: {} | mode: {} ",
         data.tick,
         index + 1,
         total,
+        count,
         mode.label()
     );
     frame.render_widget(
@@ -293,12 +331,8 @@ fn draw_ui(frame: &mut Frame, data: &FrameData, index: usize, total: usize, mode
         chunks[0],
     );
 
-    frame.render_widget(
-        Paragraph::new(render_world(&data.view))
-            .block(Block::default().borders(Borders::ALL).title(" World "))
-            .wrap(Wrap { trim: false }),
-        chunks[1],
-    );
+    render_location_grid(frame, chunks[1], &display, count);
+    render_transit(frame, chunks[2], &display.transit);
 
     frame.render_widget(
         Paragraph::new(vec![Line::from(Span::styled(
@@ -306,32 +340,38 @@ fn draw_ui(frame: &mut Frame, data: &FrameData, index: usize, total: usize, mode
             Style::default().fg(Color::DarkGray),
         ))])
         .block(Block::default().borders(Borders::ALL)),
-        chunks[2],
+        chunks[3],
     );
 }
 
-fn render_world(view: &WorldView) -> Vec<Line<'static>> {
-    let mut dock_cargo: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+struct WorldDisplay {
+    dock: BTreeMap<usize, Vec<String>>,
+    vessels: BTreeMap<usize, Vec<String>>,
+    transit: Vec<String>,
+    max_location: usize,
+}
+
+fn display_world(view: &WorldView) -> WorldDisplay {
+    let mut dock: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     for item in &view.cargo {
-        dock_cargo
-            .entry(item.location.index())
+        dock.entry(item.location.index())
             .or_default()
             .push(format!("{}x{}", item.destination, item.quantity));
     }
 
-    let mut vessels_by_location: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    let mut vessels: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     let mut transit = Vec::new();
 
     for (id, vessel) in &view.vessels {
         match vessel {
             VesselView::Idle { location, cargo } => {
-                vessels_by_location
+                vessels
                     .entry(location.index())
                     .or_default()
                     .push(format!("{id} idle [{}]", cargo_label(cargo)));
             }
             VesselView::Docked { location, cargo } => {
-                vessels_by_location
+                vessels
                     .entry(location.index())
                     .or_default()
                     .push(format!("{id} docked [{}]", cargo_label(cargo)));
@@ -352,39 +392,89 @@ fn render_world(view: &WorldView) -> Vec<Line<'static>> {
     }
 
     let mut max_location = 0;
-    for location in dock_cargo.keys().chain(vessels_by_location.keys()) {
+    for location in dock.keys().chain(vessels.keys()) {
         max_location = max_location.max(*location);
     }
 
-    let mut lines = Vec::new();
-    for location in 0..=max_location {
-        lines.push(Line::from(Span::styled(
-            format!("Location {location}"),
-            Style::default()
-                .fg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-        )));
+    WorldDisplay {
+        dock,
+        vessels,
+        transit,
+        max_location,
+    }
+}
 
-        let cargo = dock_cargo
-            .get(&location)
-            .map(|items| items.join(", "))
-            .unwrap_or_else(|| "empty".to_string());
-        lines.push(Line::from(format!("  Dock:    {cargo}")));
-
-        let vessels = vessels_by_location
-            .get(&location)
-            .map(|items| items.join("; "))
-            .unwrap_or_else(|| "none".to_string());
-        lines.push(Line::from(format!("  Vessels: {vessels}")));
-        lines.push(Line::from(""));
+fn render_location_grid(frame: &mut Frame, area: Rect, display: &WorldDisplay, count: usize) {
+    if count == 0 {
+        return;
     }
 
-    lines.push(Line::from(Span::styled(
+    let columns = grid_columns(count);
+    let rows = count.div_ceil(columns);
+    let row_chunks = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(vec![Constraint::Ratio(1, rows as u32); rows])
+        .split(area);
+
+    for row in 0..rows {
+        let column_chunks = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints(vec![Constraint::Ratio(1, columns as u32); columns])
+            .split(row_chunks[row]);
+
+        for column in 0..columns {
+            let location = row * columns + column;
+            if location < count {
+                render_location_cell(frame, column_chunks[column], location, display);
+            }
+        }
+    }
+}
+
+fn render_location_cell(frame: &mut Frame, area: Rect, location: usize, display: &WorldDisplay) {
+    let cargo = display
+        .dock
+        .get(&location)
+        .map(|items| items.join(", "))
+        .unwrap_or_else(|| "empty".to_string());
+    let vessels = display
+        .vessels
+        .get(&location)
+        .map(|items| items.join("; "))
+        .unwrap_or_else(|| "none".to_string());
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(Color::Green))
+        .title(format!(" Location {location} "));
+
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::from(format!("Dock: {cargo}")),
+            Line::from(format!("Vessels: {vessels}")),
+        ])
+        .block(block)
+        .wrap(Wrap { trim: true }),
+        area,
+    );
+}
+
+fn grid_columns(count: usize) -> usize {
+    if count <= 3 {
+        count.max(1)
+    } else {
+        (count as f64).sqrt().ceil() as usize
+    }
+}
+
+fn render_transit(frame: &mut Frame, area: Rect, transit: &[String]) {
+    let mut lines = vec![Line::from(Span::styled(
         "In transit",
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD),
-    )));
+    ))];
+
     if transit.is_empty() {
         lines.push(Line::from("  none"));
     } else {
@@ -393,7 +483,12 @@ fn render_world(view: &WorldView) -> Vec<Line<'static>> {
         }
     }
 
-    lines
+    frame.render_widget(
+        Paragraph::new(lines)
+            .block(Block::default().borders(Borders::ALL).title(" Movement "))
+            .wrap(Wrap { trim: true }),
+        area,
+    );
 }
 
 fn cargo_label(cargo: &[CargoItem]) -> String {

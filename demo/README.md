@@ -32,9 +32,10 @@ Run the terminal renderer on each transcript:
 ./demo/fleet-viz/long.sh
 ```
 
-The default is automatic playback with a delay between ticks. Any arguments are
-passed through to `fleet-viz`, so the same examples can be used for stepping or
-repeating:
+The renderer shows each location as an indexed grid cell with its dock cargo and
+present vessels. The Movement panel shows vessels in transit. The default is
+automatic playback with a delay between ticks. Any arguments are passed through
+to `fleet-viz`, so the same examples can be used for stepping or repeating:
 
 ```sh
 ./demo/fleet-viz/medium.sh --step
