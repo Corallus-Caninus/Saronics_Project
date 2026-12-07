@@ -100,6 +100,21 @@ and renders the state after `init` and every successful `tick`.
 Press `q` or `Esc` to quit. Use `cargo run -p fleet-viz -- ...` if you do not
 want to build through Nix first.
 
+## Demos
+
+The `demo/` directory contains short, medium, and long NDJSON scenarios for
+both tools. See `demo/README.md` for details.
+
+```sh
+./demo/fleet-sim/short.sh
+./demo/fleet-sim/medium.sh
+./demo/fleet-sim/long.sh
+
+./demo/fleet-viz/short.sh
+./demo/fleet-viz/medium.sh
+./demo/fleet-viz/long.sh
+```
+
 ## History storage
 
 History is backed by a `HistoryStore` implementation selected in
