@@ -354,9 +354,10 @@ struct WorldDisplay {
 fn display_world(view: &WorldView) -> WorldDisplay {
     let mut dock: BTreeMap<usize, Vec<String>> = BTreeMap::new();
     for item in &view.cargo {
-        dock.entry(item.location.index())
-            .or_default()
-            .push(format!("{}x{}", item.destination, item.quantity));
+        dock.entry(item.location.index()).or_default().push(format!(
+            "destination: Dock {}, Quantity: {}",
+            item.destination, item.quantity
+        ));
     }
 
     let mut vessels: BTreeMap<usize, Vec<String>> = BTreeMap::new();
@@ -435,8 +436,8 @@ fn render_location_cell(frame: &mut Frame, area: Rect, location: usize, display:
     let cargo = display
         .dock
         .get(&location)
-        .map(|items| items.join(", "))
-        .unwrap_or_else(|| "empty".to_string());
+        .map(|items| format!("[{}]", items.join("; ")))
+        .unwrap_or_else(|| "[empty]".to_string());
     let vessels = display
         .vessels
         .get(&location)
@@ -450,7 +451,7 @@ fn render_location_cell(frame: &mut Frame, area: Rect, location: usize, display:
 
     frame.render_widget(
         Paragraph::new(vec![
-            Line::from(format!("Dock: {cargo}")),
+            Line::from(format!("Dock inventory: {cargo}")),
             Line::from(format!("Vessels: {vessels}")),
         ])
         .block(block)
@@ -497,8 +498,13 @@ fn cargo_label(cargo: &[CargoItem]) -> String {
     } else {
         cargo
             .iter()
-            .map(|item| format!("{}x{}", item.destination, item.quantity))
+            .map(|item| {
+                format!(
+                    "destination: Dock {}, Quantity: {}",
+                    item.destination, item.quantity
+                )
+            })
             .collect::<Vec<_>>()
-            .join(", ")
+            .join("; ")
     }
 }
