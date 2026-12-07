@@ -27,26 +27,28 @@
         fileset = lib.fileset.unions [
           ./Cargo.toml
           ./Cargo.lock
-          ./src
-          ./tests
+          ./fleet-sim
+          ./fleet-viz
         ];
       };
     in
     {
-      packages.${system}.default =
-        let
-          dynamic = pkgs.buildDynamicCrate {
-            pname = "fleet-sim";
-            version = "0.1.0";
-            inherit src;
-            cargoLock.lockFile = ./Cargo.lock;
-            outputs = [ "fleet-sim" "fleet_sim" ];
-          };
-        in
-        pkgs.runCommand "fleet-sim-0.1.0" { meta.mainProgram = "fleet-sim"; } ''
+      packages.${system}.default = pkgs.rustPlatform.buildRustPackage {
+        pname = "fleet-sim-workspace";
+        version = "0.1.0";
+        inherit src;
+        cargoLock.lockFile = ./Cargo.lock;
+        cargoBuildFlags = [ "--workspace" ];
+        buildInputs = [ pkgs.sqlite ];
+        installPhase = ''
+          runHook preInstall
           mkdir -p $out/bin
-          ln -s ${dynamic."fleet-sim"}/fleet_sim $out/bin/fleet-sim
+          cp "$(find target -type f -path "*/release/fleet-sim" | head -n1)" $out/bin/fleet-sim
+          cp "$(find target -type f -path "*/release/fleet-viz" | head -n1)" $out/bin/fleet-viz
+          runHook postInstall
         '';
+        meta.mainProgram = "fleet-sim";
+      };
 
       checks.${system} = {
         tests = pkgs.rustPlatform.buildRustPackage {
@@ -55,7 +57,7 @@
           inherit src;
           cargoLock.lockFile = ./Cargo.lock;
           doCheck = true;
-          cargoTestFlags = [ "--all-targets" ];
+          cargoTestFlags = [ "--workspace" "--all-targets" ];
           buildInputs = [ pkgs.sqlite ];
         };
 
@@ -64,7 +66,7 @@
         } ''
           bash ${./scripts/check-transcripts.sh} \
             ${self.packages.${system}.default}/bin/fleet-sim \
-            ${./tests/transcripts}
+            ${./fleet-sim/tests/transcripts}
           touch $out
         '';
       };

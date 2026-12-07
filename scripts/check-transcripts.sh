@@ -7,7 +7,7 @@ if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
 fi
 
 bin=$1
-dir=${2:-$(cd "$(dirname "$0")/.." && pwd)/tests/transcripts}
+dir=${2:-$(cd "$(dirname "$0")/.." && pwd)/fleet-sim/tests/transcripts}
 
 [ -x "$bin" ] || { echo "not executable: $bin" >&2; exit 1; }
 [ -d "$dir" ] || { echo "transcript dir not found: $dir" >&2; exit 1; }
