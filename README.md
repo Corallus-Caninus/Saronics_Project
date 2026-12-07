@@ -3,6 +3,11 @@
 Discrete-time vessel/cargo simulation driven by newline-delimited JSON on
 stdin, with one JSON response per command on stdout.
 
+The repository is a Cargo workspace:
+
+- `fleet-sim/` — the simulation library and `fleet-sim` binary.
+- `fleet-viz/` — an optional Ratatui terminal renderer.
+
 ## Usage
 
 Run these from the project root. The project is normally already mounted here
@@ -19,11 +24,11 @@ This runs:
 ```sh
 nix build
 nix flake check
-nix develop -c cargo test
+nix develop -c cargo test --workspace
 ```
 
-The Nix build uses `cargo-dyndrv` and requires Nix >= 2.36 with
-`ca-derivations`, `dynamic-derivations`, and `builder-rpc-v0`.
+The flake builds the workspace and runs the Rust tests and black-box transcript
+checks.
 
 ### Run the demo
 
@@ -76,6 +81,25 @@ git log --oneline --graph --decorate
 `result/bin/fleet-sim` is a build output. If it is stale or missing after a
 reboot, run `nix build` (or `./build.sh`) to recreate it.
 
+### Visualize the simulation
+
+`fleet-viz` renders the world with Ratatui. It reads the same NDJSON transcript
+and renders the state after `init` and every successful `tick`.
+
+```sh
+# Step one tick per Enter key
+./result/bin/fleet-viz fleet-sim/tests/transcripts/stress.ndjson --step
+
+# Play every tick automatically
+./result/bin/fleet-viz fleet-sim/tests/transcripts/stress.ndjson --all --delay-ms 250
+
+# Play every tick, then repeat with the delay between full runs
+./result/bin/fleet-viz fleet-sim/tests/transcripts/stress.ndjson --repeat --delay-ms 500
+```
+
+Press `q` or `Esc` to quit. Use `cargo run -p fleet-viz -- ...` if you do not
+want to build through Nix first.
+
 ## History storage
 
 History is backed by a `HistoryStore` implementation selected in
@@ -119,7 +143,7 @@ stress fixture covers six vessels across four locations, throughput contention,
 cargo and dock operations, history queries, and error recovery:
 
 ```sh
-./result/bin/fleet-sim < tests/transcripts/stress.ndjson
+./result/bin/fleet-sim < fleet-sim/tests/transcripts/stress.ndjson
 ```
 
 Run the full suite:
