@@ -5,7 +5,7 @@ Three deterministic transcript sizes are shared by both tools:
 | Example | Input | Commands | Purpose |
 |---|---|---:|---|
 | Short | `ndjson/short.ndjson` | 15 | Two vessels, one cargo operation, a few ticks. |
-| Medium | `ndjson/medium.ndjson` | 37 | Four vessels, dock contention, cargo delivery, history queries, and an intentional future-tick error. |
+| Medium | `ndjson/medium.ndjson` | 37 | Four vessels across four locations, dock contention, cargo delivery, history queries, and an intentional future-tick error. |
 | Long | `ndjson/long.ndjson` | 82 | Six vessels, throughput contention, swap/delivery behavior, history, and intentional errors. |
 
 ## Fleet simulator

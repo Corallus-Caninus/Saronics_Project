@@ -1,4 +1,4 @@
-{"command":"init","parameters":{"travel_times":[[0,4,7],[4,0,3],[7,3,0]],"dock_throughput":[2,4,1],"vessels":[{"id":"v1","location":0},{"id":"v2","location":2},{"id":"v3","location":1},{"id":"v4","location":0}],"cargo_manifest":[{"location":0,"destination":2,"quantity":1},{"location":0,"destination":1,"quantity":1},{"location":2,"destination":0,"quantity":1},{"location":1,"destination":2,"quantity":1}]}}
+{"command":"init","parameters":{"travel_times":[[0,4,7,5],[4,0,3,6],[7,3,0,4],[5,6,4,0]],"dock_throughput":[2,4,1,2],"vessels":[{"id":"v1","location":0},{"id":"v2","location":2},{"id":"v3","location":1},{"id":"v4","location":0}],"cargo_manifest":[{"location":0,"destination":2,"quantity":1},{"location":0,"destination":1,"quantity":1},{"location":2,"destination":0,"quantity":1},{"location":1,"destination":2,"quantity":1}]}}
 {"command":"tick","parameters":{"cargo_manifest":[{"location":0,"destination":2,"quantity":1},{"location":1,"destination":0,"quantity":1}]}}
 {"command":"dock","parameters":{"vessel_id":"v1"}}
 {"command":"dock","parameters":{"vessel_id":"v3"}}
