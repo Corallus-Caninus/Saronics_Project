@@ -1,6 +1,6 @@
 # Demos
 
-Three deterministic transcript sizes are shared by both tools:
+Three deterministic transcript sizes are shared by the simulator and visualizer:
 
 | Example | Input | Commands | Purpose |
 |---|---|---:|---|
@@ -21,6 +21,25 @@ Run the text interface on each transcript:
 Each script pipes the matching NDJSON file into `result/bin/fleet-sim` and
 prints one JSON response per command. If the binary is missing, the script runs
 `nix build` first.
+
+## Fleet animation
+
+The boat animation is an independent ASCII cargo cycle with short, medium, and
+long pacing:
+
+```sh
+./demo/fleet-anim/short.sh
+./demo/fleet-anim/medium.sh
+./demo/fleet-anim/long.sh
+```
+
+Each script plays one cycle and stops. Pass your own options to override the
+defaults:
+
+```sh
+./demo/fleet-anim/short.sh --delay 0.05
+./demo/fleet-anim/long.sh --steps 30 --no-clear
+```
 
 ## Fleet visualizer
 
