@@ -298,10 +298,10 @@ fn draw_ui(
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),
-            Constraint::Min(6),
+            Constraint::Length(2),
+            Constraint::Min(5),
             Constraint::Length(8),
-            Constraint::Length(3),
+            Constraint::Length(2),
         ])
         .split(inner);
 
@@ -326,8 +326,7 @@ fn draw_ui(
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD)
             },
-        ))])
-        .block(Block::default().borders(Borders::ALL)),
+        ))]),
         chunks[0],
     );
 
@@ -365,8 +364,7 @@ fn draw_ui(
         Paragraph::new(vec![Line::from(Span::styled(
             "q/Esc: quit | D2x1 = destination Dock 2, quantity 1",
             Style::default().fg(Color::DarkGray),
-        ))])
-        .block(Block::default().borders(Borders::ALL)),
+        ))]),
         chunks[3],
     );
 }
@@ -393,6 +391,23 @@ fn map_lines(
     }
     lines.push(Line::from(labels.iter().collect::<String>()));
 
+    let mut cargo = vec![' '; width];
+    for (index, position) in positions.iter().enumerate() {
+        let items = view
+            .cargo
+            .iter()
+            .filter(|item| item.location.index() == index)
+            .map(|item| format!("D{}x{}", item.destination.index(), item.quantity.get()))
+            .collect::<Vec<_>>();
+        let text = if items.is_empty() {
+            "-".to_string()
+        } else {
+            items.join(",")
+        };
+        place(&mut cargo, &text, *position);
+    }
+    lines.push(Line::from(cargo.iter().collect::<String>()));
+
     let lanes = view.vessels.len().clamp(1, 4);
     for lane in 0..lanes {
         let mut line = vec![' '; width];
@@ -401,7 +416,18 @@ fn map_lines(
                 continue;
             }
             if let Some(x) = vessel_position(vessel, view.tick.0, offset, travel, &positions) {
-                let label = format!("{id}@");
+                let cargo = match vessel {
+                    VesselView::Idle { cargo, .. }
+                    | VesselView::Docked { cargo, .. }
+                    | VesselView::Transit { cargo, .. } => cargo_label(cargo),
+                };
+                let label = if cargo == "empty" {
+                    format!("{id}@")
+                } else {
+                    format!("{id}@[{cargo}]")
+                };
+                let label_width = label.chars().count();
+                let x = x.min(width.saturating_sub(label_width));
                 place(&mut line, &label, x);
             }
         }
