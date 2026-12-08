@@ -9,3 +9,6 @@ srm
 /history/
 /*.sqlite
 /*.sqlite-*
+
+__pycache__/
+*.py[cod]
