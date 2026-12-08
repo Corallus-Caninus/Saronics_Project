@@ -24,8 +24,8 @@ prints one JSON response per command. If the binary is missing, the script runs
 
 ## Fleet animation
 
-The boat animation is an independent ASCII cargo cycle with short, medium, and
-long pacing:
+The Rust ASCII animation uses the same transcripts as the simulator and
+visualizer:
 
 ```sh
 ./demo/fleet-anim/short.sh
@@ -33,12 +33,12 @@ long pacing:
 ./demo/fleet-anim/long.sh
 ```
 
-Each script plays one cycle and stops. Pass your own options to override the
-defaults:
+Each script runs the matching `demo/ndjson/<name>.ndjson` file through
+`fleet-anim`. Error commands are bypassed; the animation flashes a red outer
+border on the affected tick. Pass options through to the renderer:
 
 ```sh
-./demo/fleet-anim/short.sh --delay 0.05
-./demo/fleet-anim/long.sh --steps 30 --no-clear
+./demo/fleet-anim/short.sh --delay-ms 50 --steps 1
 ```
 
 ## Fleet visualizer
