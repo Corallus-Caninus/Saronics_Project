@@ -29,6 +29,7 @@
           ./Cargo.lock
           ./fleet-sim
           ./fleet-viz
+          ./fleet-anim
         ];
       };
     in
@@ -45,6 +46,7 @@
           mkdir -p $out/bin
           cp "$(find target -type f -path "*/release/fleet-sim" | head -n1)" $out/bin/fleet-sim
           cp "$(find target -type f -path "*/release/fleet-viz" | head -n1)" $out/bin/fleet-viz
+          cp "$(find target -type f -path "*/release/fleet-anim" | head -n1)" $out/bin/fleet-anim
           runHook postInstall
         '';
         meta.mainProgram = "fleet-sim";

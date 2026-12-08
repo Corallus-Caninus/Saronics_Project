@@ -1,24 +1,38 @@
 # fleet-anim
 
-A small ASCII animation of a boat moving between three docks.
+A Ratatui ASCII river animation driven by the same NDJSON transcripts used by
+`fleet-sim` and `fleet-viz`.
 
-The boat loads one cargo item at each dock, sails to the next dock, unloads the
-previous item, and picks up the local cargo. The animation then returns to Dock 0
-and repeats.
+The animation displays:
 
-Run:
+- dock inventories,
+- multiple vessel IDs,
+- vessels moving between locations,
+- vessel cargo,
+- a red outer border on ticks where an error command was bypassed.
+
+Run directly:
 
 ```sh
-./run.sh
+./result/bin/fleet-anim demo/ndjson/short.ndjson --once
+```
+
+Use the demos:
+
+```sh
+./demo/fleet-anim/short.sh
+./demo/fleet-anim/medium.sh
+./demo/fleet-anim/long.sh
 ```
 
 Options:
 
 ```sh
-./run.sh --once
-./run.sh --delay 0.15
-./run.sh --steps 20
-./run.sh --no-clear
+--once
+--loop
+--delay-ms N
+--steps N
 ```
 
-Press `Ctrl-C` to stop an endless run. Python 3 is the only dependency.
+`--steps` controls interpolation frames per simulation tick. Press `q` or `Esc`
+to quit.
