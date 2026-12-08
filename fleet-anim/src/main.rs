@@ -212,15 +212,7 @@ fn play<B: ratatui::backend::Backend>(
         let frame = &loaded.frames[frame_index];
         let offset = step as f64 / options.steps as f64;
         terminal.draw(|terminal_frame| {
-            draw_ui(
-                terminal_frame,
-                frame,
-                loaded,
-                frame_index,
-                step,
-                options.steps,
-                offset,
-            )
+            draw_ui(terminal_frame, frame, loaded, frame_index, step, offset)
         })?;
 
         if wait_or_quit(options.delay)? {
@@ -275,7 +267,6 @@ fn draw_ui(
     loaded: &Loaded,
     frame_index: usize,
     step: usize,
-    steps: usize,
     offset: f64,
 ) {
     let area = frame.area();
@@ -307,13 +298,13 @@ fn draw_ui(
 
     let tick = data.view.tick.0;
     let frame_label = if data.error { "ERROR BYPASSED" } else { "ok" };
+    let throbber = ["-", "|", "/"][step % 3];
     let header = format!(
-        " Fleet Animation | tick {} | frame {}/{} | step {}/{} | {} ",
+        " Fleet Animation | tick {} | frame {}/{} | {} | {} ",
         tick,
         frame_index + 1,
         loaded.frames.len(),
-        step + 1,
-        steps,
+        throbber,
         frame_label
     );
     frame.render_widget(
