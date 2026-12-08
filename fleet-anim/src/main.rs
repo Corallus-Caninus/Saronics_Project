@@ -363,7 +363,7 @@ fn draw_ui(
 
     frame.render_widget(
         Paragraph::new(vec![Line::from(Span::styled(
-            "q/Esc: quit",
+            "q/Esc: quit | D2x1 = destination Dock 2, quantity 1",
             Style::default().fg(Color::DarkGray),
         ))])
         .block(Block::default().borders(Borders::ALL)),
@@ -416,14 +416,16 @@ fn dock_positions(count: usize, width: usize) -> Vec<usize> {
     if count == 0 {
         return Vec::new();
     }
-    let margin = 4.min(width / 8);
-    let usable = width.saturating_sub(margin * 2 + 1);
+
+    let label_width = 10.min(width.saturating_sub(2));
+    let left = 4.min(width.saturating_sub(label_width + 1) / 2);
+    let right = width.saturating_sub(label_width + left);
     (0..count)
         .map(|index| {
             if count == 1 {
-                width / 2
+                width.saturating_sub(label_width) / 2
             } else {
-                margin + (usable * index / (count - 1)).min(usable)
+                left + (right.saturating_sub(left) * index / (count - 1))
             }
         })
         .collect()
@@ -479,8 +481,9 @@ fn detail_lines(view: &WorldView, location_count: usize, width: usize) -> Vec<Li
         for item in &view.cargo {
             if item.location.index() == location {
                 items.push(format!(
-                    "destination: Dock {}, Quantity: {}",
-                    item.destination, item.quantity
+                    "D{}x{}",
+                    item.destination.index(),
+                    item.quantity.get()
                 ));
             }
         }
@@ -495,15 +498,15 @@ fn detail_lines(view: &WorldView, location_count: usize, width: usize) -> Vec<Li
     let mut right = Vec::new();
     for (id, vessel) in &view.vessels {
         let state = match vessel {
-            VesselView::Idle { location, .. } => format!("idle at Dock {}", location.index()),
-            VesselView::Docked { location, .. } => format!("docked at Dock {}", location.index()),
+            VesselView::Idle { location, .. } => format!("idle D{}", location.index()),
+            VesselView::Docked { location, .. } => format!("docked D{}", location.index()),
             VesselView::Transit {
                 from,
                 to,
                 arrives_at_tick,
                 ..
             } => format!(
-                "sailing Dock {} -> Dock {} @ tick {}",
+                "sailing D{} -> D{} @ tick {}",
                 from.index(),
                 to.index(),
                 arrives_at_tick.0
@@ -534,12 +537,7 @@ fn cargo_label(cargo: &[CargoItem]) -> String {
     } else {
         cargo
             .iter()
-            .map(|item| {
-                format!(
-                    "destination: Dock {}, Quantity: {}",
-                    item.destination, item.quantity
-                )
-            })
+            .map(|item| format!("D{}x{}", item.destination.index(), item.quantity.get()))
             .collect::<Vec<_>>()
             .join("; ")
     }
