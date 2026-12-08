@@ -1,0 +1,4 @@
+# SQLite-backed history: snapshots stored in ./history.sqlite.
+[history]
+backend = "sqlite"
+path = "history.sqlite"

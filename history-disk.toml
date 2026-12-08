@@ -1,0 +1,4 @@
+# File-backed history: one JSON snapshot per tick in ./history/.
+[history]
+backend = "disk"
+path = "history"

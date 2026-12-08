@@ -118,12 +118,34 @@ both tools. See `demo/README.md` for details.
 ## History storage
 
 History is backed by a `HistoryStore` implementation selected in
-`fleet-sim.toml`:
+`fleet-sim.toml`. Ready-to-run configurations are checked in for each backend:
+
+```sh
+FLEET_SIM_CONFIG="$PWD/history-memory.toml" ./demo/fleet-sim/short.sh
+FLEET_SIM_CONFIG="$PWD/history-disk.toml" ./demo/fleet-sim/short.sh
+FLEET_SIM_CONFIG="$PWD/history-sqlite.toml" ./demo/fleet-sim/short.sh
+```
+
+The corresponding configuration files are:
 
 ```toml
+# history-memory.toml
 [history]
-backend = "memory" # memory | disk | sqlite
-path = "history"   # disk directory or sqlite file
+backend = "memory"
+```
+
+```toml
+# history-disk.toml
+[history]
+backend = "disk"
+path = "history"
+```
+
+```toml
+# history-sqlite.toml
+[history]
+backend = "sqlite"
+path = "history.sqlite"
 ```
 
 - `memory` is the default and stores snapshots in RAM.

@@ -1,0 +1,3 @@
+# In-memory history: fastest, not persisted between runs.
+[history]
+backend = "memory"
