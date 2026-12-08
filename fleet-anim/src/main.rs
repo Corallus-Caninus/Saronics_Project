@@ -289,10 +289,10 @@ fn draw_ui(
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(2),
+            Constraint::Length(1),
             Constraint::Min(5),
             Constraint::Length(8),
-            Constraint::Length(2),
+            Constraint::Length(1),
         ])
         .split(inner);
 
@@ -321,13 +321,15 @@ fn draw_ui(
         chunks[0],
     );
 
-    let map_width = chunks[1].width as usize;
+    let map_width = chunks[1].width.saturating_sub(2) as usize;
+    let map_height = chunks[1].height.saturating_sub(2) as usize;
     let map = map_lines(
         &data.view,
         loaded.location_count,
         &loaded.travel_times,
         offset,
         map_width,
+        map_height,
     );
     frame.render_widget(
         Paragraph::new(map)
@@ -366,6 +368,7 @@ fn map_lines(
     travel: &[Vec<u64>],
     offset: f64,
     width: usize,
+    height: usize,
 ) -> Vec<Line<'static>> {
     if width == 0 {
         return Vec::new();
@@ -399,7 +402,8 @@ fn map_lines(
     }
     lines.push(Line::from(cargo.iter().collect::<String>()));
 
-    let lanes = view.vessels.len().clamp(1, 4);
+    let lane_capacity = height.saturating_sub(4).max(1);
+    let lanes = view.vessels.len().min(lane_capacity).max(1);
     for lane in 0..lanes {
         let mut line = vec![' '; width];
         for (index, (id, vessel)) in view.vessels.iter().enumerate() {
